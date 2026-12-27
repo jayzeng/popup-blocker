@@ -46,8 +46,9 @@ describe('page context popup scripts', () => {
     window.open = open;
     HTMLAnchorElement.prototype.click = click;
     Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: true } });
-    const add = jest.spyOn(document, 'addEventListener');
+    const add = jest.spyOn(window, 'addEventListener');
     require('../block_popups.js');
+    expect(add).toHaveBeenCalledWith('keydown', expect.any(Function), expect.objectContaining({ capture: true }));
     const reset = add.mock.calls.find((call) => call[0] === 'pointerdown')[1];
     reset({ isTrusted: false, pointerType: 'mouse' });
     expect(window.open('https://example.com')).toBeNull();

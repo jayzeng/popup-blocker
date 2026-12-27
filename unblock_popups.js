@@ -37,6 +37,9 @@
       }
     }
 
+    if (originals.requestSubmit) HTMLFormElement.prototype.requestSubmit = originals.requestSubmit;
+    if (originals.formSubmit) HTMLFormElement.prototype.submit = originals.formSubmit;
+
     // Restore HTMLAnchorElement.prototype.click
     if (originals.anchorClick) {
       HTMLAnchorElement.prototype.click = originals.anchorClick;

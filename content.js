@@ -13,6 +13,7 @@ function isValidUpdateMessage(message) {
 function injectScript(file) {
   try {
     const script = document.createElement('script');
+    script.async = false;
     script.src = chrome.runtime.getURL(file);
     script.onload = () => script.remove();
     (document.head || document.documentElement).appendChild(script);
@@ -40,8 +41,9 @@ function incrementBlockedCount() {
   );
 }
 
+// Fallback until the page script installs its window capture guards.
 function handleClick(event) {
-  if (event.isTrusted || navigator.userActivation?.isActive) return;
+  if (event.isTrusted || event.defaultPrevented || navigator.userActivation?.isActive) return;
   if (findBlankAnchor(event.target)) {
     event.preventDefault();
     event.stopPropagation();
@@ -52,7 +54,7 @@ function handleClick(event) {
 }
 
 function handleAuxClick(event) {
-  if (event.isTrusted || navigator.userActivation?.isActive) return;
+  if (event.isTrusted || event.defaultPrevented || navigator.userActivation?.isActive) return;
   if (event.button !== 1) return;
   if (findBlankAnchor(event.target)) {
     event.preventDefault();
@@ -64,7 +66,7 @@ function handleAuxClick(event) {
 }
 
 function handleSubmit(event) {
-  if (event.isTrusted || navigator.userActivation?.isActive) return;
+  if (event.isTrusted || event.defaultPrevented || navigator.userActivation?.isActive) return;
   const form = event.target;
   if (form && form.getAttribute && form.getAttribute('target') === '_blank') {
     event.preventDefault();
