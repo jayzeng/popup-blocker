@@ -40,13 +40,8 @@ function incrementBlockedCount() {
   );
 }
 
-function handleMouseDown(event) {
-  if (findBlankAnchor(event.target)) {
-    event.stopPropagation();
-  }
-}
-
 function handleClick(event) {
+  if (event.isTrusted || navigator.userActivation?.isActive) return;
   if (findBlankAnchor(event.target)) {
     event.preventDefault();
     event.stopPropagation();
@@ -57,6 +52,7 @@ function handleClick(event) {
 }
 
 function handleAuxClick(event) {
+  if (event.isTrusted || navigator.userActivation?.isActive) return;
   if (event.button !== 1) return;
   if (findBlankAnchor(event.target)) {
     event.preventDefault();
@@ -68,6 +64,7 @@ function handleAuxClick(event) {
 }
 
 function handleSubmit(event) {
+  if (event.isTrusted || navigator.userActivation?.isActive) return;
   const form = event.target;
   if (form && form.getAttribute && form.getAttribute('target') === '_blank') {
     event.preventDefault();
@@ -81,7 +78,6 @@ function handleSubmit(event) {
 function blockPopups() {
   if (interceptionEnabled) return;
   injectScript('block_popups.js');
-  document.addEventListener('mousedown', handleMouseDown, true);
   document.addEventListener('click', handleClick, true);
   document.addEventListener('auxclick', handleAuxClick, true);
   document.addEventListener('submit', handleSubmit, true);
@@ -91,7 +87,6 @@ function blockPopups() {
 function unblockPopups() {
   if (!interceptionEnabled) return;
   injectScript('unblock_popups.js');
-  document.removeEventListener('mousedown', handleMouseDown, true);
   document.removeEventListener('click', handleClick, true);
   document.removeEventListener('auxclick', handleAuxClick, true);
   document.removeEventListener('submit', handleSubmit, true);

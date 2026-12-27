@@ -9,10 +9,32 @@
     anchorClick: HTMLAnchorElement.prototype.click,
   };
 
+  // One scripted open per trusted gesture, while Chrome still reports transient activation.
+  var activationBudget = 0;
+  var activationController = new AbortController();
+  window.__popupBlockerActivationController = activationController;
+  function resetBudget(event) {
+    if (event.isTrusted && !event.repeat) activationBudget = 1;
+  }
+  var options = { capture: true, signal: activationController.signal };
+  document.addEventListener('pointerdown', function(event) {
+    if (event.pointerType === 'mouse') resetBudget(event);
+  }, options);
+  document.addEventListener('keydown', resetBudget, options);
+  document.addEventListener('pointerup', function(event) {
+    if (event.pointerType !== 'mouse') resetBudget(event);
+  }, options);
+  function consumeActivation() {
+    if (!activationBudget || !navigator.userActivation || !navigator.userActivation.isActive) return false;
+    activationBudget = 0;
+    return true;
+  }
+
   // Use Object.defineProperty with writable:false so page code can't bypass via assignment.
   // configurable:true lets unblock_popups.js restore it via Object.defineProperty.
   function blockWindowMethod(methodName) {
     var blocker = function() {
+      if (consumeActivation()) return window.__popupBlockerOriginals[methodName].apply(window, arguments);
       var args = Array.from(arguments);
       console.log('Blocked ' + methodName + ':', args);
       window.postMessage({ type: 'BLOCKED_POPUP', method: methodName, args: args }, '*');
@@ -46,7 +68,7 @@
   // Block programmatic anchor.click() calls — ad scripts often create a
   // <a target="_blank"> element and call .click() to bypass content script listeners.
   HTMLAnchorElement.prototype.click = function() {
-    if (this.target === '_blank') {
+    if (this.target === '_blank' && !consumeActivation()) {
       console.log('Blocked programmatic anchor click:', this.href);
       window.postMessage({ type: 'BLOCKED_POPUP', method: 'anchor.click', args: [this.href] }, '*');
       return;

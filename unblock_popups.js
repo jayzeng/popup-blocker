@@ -1,4 +1,9 @@
 (function() {
+  if (window.__popupBlockerActivationController) {
+    window.__popupBlockerActivationController.abort();
+    window.__popupBlockerActivationController = null;
+  }
+
   // Clear the re-application interval first so it can't re-block after we restore
   if (window.__popupBlockerIntervalId) {
     clearInterval(window.__popupBlockerIntervalId);

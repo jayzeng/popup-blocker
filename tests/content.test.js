@@ -77,6 +77,34 @@ describe('content.js', () => {
     disableBlocking();
   });
 
+  it('allows navigation during user activation without stopping mousedown', () => {
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: true } });
+    enableBlocking();
+    chrome.runtime.sendMessage.mockClear();
+    const link = document.createElement('a');
+    link.target = '_blank';
+    document.body.appendChild(link);
+    const onMouseDown = jest.fn();
+    link.addEventListener('mousedown', onMouseDown);
+    link.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(onMouseDown).toHaveBeenCalled();
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    const aux = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+    link.dispatchEvent(aux);
+    expect(aux.defaultPrevented).toBe(false);
+    const form = document.createElement('form');
+    form.target = '_blank';
+    document.body.appendChild(form);
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(submit);
+    expect(submit.defaultPrevented).toBe(false);
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+    disableBlocking();
+    delete navigator.userActivation;
+  });
+
   it('hides block notifications by default and shows them only when enabled', () => {
     enableBlocking();
 

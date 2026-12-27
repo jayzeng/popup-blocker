@@ -6,7 +6,6 @@ function getListeners() {
 
 describe('background.js', () => {
   let onMessage;
-  let onNavigationTarget;
 
   beforeEach(() => {
     jest.resetModules();
@@ -25,7 +24,6 @@ describe('background.js', () => {
     require('../background.js');
 
     onMessage = listeners.onMessage[0];
-    onNavigationTarget = listeners.webNavigation[0];
   });
 
   function send(message, sender = {}) {
@@ -147,7 +145,7 @@ describe('background.js', () => {
     expect(invalid.success).toBe(false);
   });
 
-  it('syncs storage cache and blocks nav-target tabs for blocked sites', async () => {
+  it('syncs storage cache without closing navigation targets', async () => {
     await flushPromises();
 
     const onStorageChanged = getListeners().storageChanged[0];
@@ -170,17 +168,9 @@ describe('background.js', () => {
     status = await send({ type: 'GET_BLOCKING_STATUS', data: { hostname: 'synced.com' } });
     expect(status.isBlocked).toBe(true);
 
-    chrome.tabs.get.mockImplementation((tabId, callback) => {
-      if (tabId === 11) callback({ url: 'https://synced.com/article', incognito: false });
-    });
-
-    onNavigationTarget({ sourceTabId: 11, tabId: 99 });
-
-    expect(chrome.tabs.remove).toHaveBeenCalledWith(99);
-    expect(chrome.tabs.sendMessage).toHaveBeenCalledWith(
-      11,
-      expect.objectContaining({ type: 'POPUP_BLOCKED' }),
-      expect.any(Function)
-    );
+    expect(getListeners().webNavigation).toHaveLength(0);
+    expect(getListeners().windowsCreated).toHaveLength(0);
+    expect(chrome.tabs.remove).not.toHaveBeenCalled();
+    expect(chrome.windows.remove).not.toHaveBeenCalled();
   });
 });
