@@ -77,6 +77,60 @@ describe('content.js', () => {
     disableBlocking();
   });
 
+  it('shares one activation across navigation methods without stopping mousedown', () => {
+    Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive: true } });
+    enableBlocking();
+    chrome.runtime.sendMessage.mockClear();
+    const link = document.createElement('a');
+    link.target = '_blank';
+    document.body.appendChild(link);
+    const add = jest.spyOn(window, 'addEventListener');
+    const originalSubmit = HTMLFormElement.prototype.submit;
+    require('../block_popups.js');
+    const reset = add.mock.calls.find(([type]) => type === 'keydown')[1];
+    reset({ isTrusted: true });
+    const onMouseDown = jest.fn();
+    link.addEventListener('mousedown', onMouseDown);
+    link.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(onMouseDown).toHaveBeenCalled();
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    const aux = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+    link.dispatchEvent(aux);
+    expect(aux.defaultPrevented).toBe(true);
+    const form = document.createElement('form');
+    form.target = '_blank';
+    document.body.appendChild(form);
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(submit);
+    expect(submit.defaultPrevented).toBe(true);
+    expect(window.open('about:blank')).toBeNull();
+    reset({ isTrusted: true });
+    const listener = jest.fn((event) => event.preventDefault());
+    link.addEventListener('click', listener);
+    link.click();
+    link.click();
+    expect(listener).toHaveBeenCalledTimes(1);
+    const post = jest.spyOn(window, 'postMessage');
+    const onSubmit = jest.fn((event) => event.preventDefault());
+    form.addEventListener('submit', onSubmit);
+    form.requestSubmit();
+    expect(onSubmit).not.toHaveBeenCalled();
+    reset({ isTrusted: true });
+    form.requestSubmit();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    form.submit();
+    expect(post).toHaveBeenCalledWith(expect.objectContaining({ method: 'form.submit' }), '*');
+    post.mockRestore();
+    require('../unblock_popups.js');
+    expect(HTMLFormElement.prototype.submit).toBe(originalSubmit);
+    add.mockRestore();
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+    disableBlocking();
+    delete navigator.userActivation;
+  });
+
   it('hides block notifications by default and shows them only when enabled', () => {
     enableBlocking();
 

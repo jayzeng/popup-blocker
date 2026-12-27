@@ -162,15 +162,6 @@ function isValidMessage(message) {
   }
 }
 
-function ensureSiteEntry(hostname, isMasked) {
-  let site = findBlockedSite(hostname);
-  if (!site) {
-    site = { hostname, isBlocked: true, blockedCount: 0, isMasked: !!isMasked, allowedUntil: null, listType: null };
-    blockedSites.push(site);
-  }
-  return site;
-}
-
 initializeState();
 
 // Clean expired exceptions once per minute while the worker is alive
@@ -362,57 +353,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-chrome.webNavigation.onCreatedNavigationTarget.addListener((details) => {
-  chrome.tabs.get(details.sourceTabId, (sourceTab) => {
-    if (!sourceTab || !sourceTab.url) return;
-
-    try {
-      const sourceHostname = normalizeHostname(new URL(sourceTab.url).hostname);
-      if (!shouldBlock(sourceHostname)) return;
-
-      chrome.tabs.remove(details.tabId);
-
-      const site = ensureSiteEntry(sourceHostname, sourceTab.incognito);
-      site.blockedCount += 1;
-      saveBlockedSites();
-      chrome.runtime.sendMessage({
-        type: 'UPDATE_BLOCKING_STATUS',
-        data: { isBlocked: true, blockedCount: site.blockedCount, globalBlockingEnabled },
-      }, () => { chrome.runtime.lastError; });
-      notifyTabPopupBlocked(details.sourceTabId, site.blockedCount);
-    } catch (_) {
-      // Ignore invalid URLs (chrome:// etc.)
-    }
-  });
-});
-
-chrome.windows.onCreated.addListener((win) => {
-  if (!win || win.type !== 'popup' || !win.id) return;
-
-  chrome.tabs.query({ windowId: win.id }, (tabs) => {
-    const popupTab = tabs && tabs[0];
-    if (!popupTab || !popupTab.openerTabId) return;
-
-    chrome.tabs.get(popupTab.openerTabId, (openerTab) => {
-      if (chrome.runtime.lastError || !openerTab || !openerTab.url) return;
-
-      try {
-        const sourceHostname = normalizeHostname(new URL(openerTab.url).hostname);
-        if (!shouldBlock(sourceHostname)) return;
-
-        chrome.windows.remove(win.id);
-
-        const site = ensureSiteEntry(sourceHostname, openerTab.incognito);
-        site.blockedCount += 1;
-        saveBlockedSites();
-        chrome.runtime.sendMessage({
-          type: 'UPDATE_BLOCKING_STATUS',
-          data: { isBlocked: true, blockedCount: site.blockedCount, globalBlockingEnabled },
-        }, () => { chrome.runtime.lastError; });
-        notifyTabPopupBlocked(popupTab.openerTabId, site.blockedCount);
-      } catch (_) {
-        // Ignore invalid URLs.
-      }
-    });
-  });
-});
+// Navigation events do not expose user intent. Do not close tabs or windows solely based on the opener site.

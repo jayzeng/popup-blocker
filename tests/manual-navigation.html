@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Navigation regression fixture</title></head>
+<body>
+  <h1>Navigation regression fixture</h1>
+  <p>Enable blocking for this site, then reload before testing.</p>
+  <p><a href="manual-target.html" target="_blank">Direct new-tab link</a> (also test keyboard and middle-click)</p>
+  <form action="manual-target.html" target="_blank"><button>Submit in a new tab</button></form>
+  <p><button id="one">Open one scripted tab</button></p>
+  <p><button id="two">Attempt two scripted tabs</button></p>
+  <p id="status">Waiting for unsolicited open...</p>
+  <script>
+    const resultStatus = document.getElementById("status");
+    const openTarget = () => window.open("manual-target.html", "_blank");
+    setTimeout(() => { resultStatus.textContent = openTarget() ? "Unsolicited open allowed" : "Unsolicited open blocked"; }, 2000);
+    document.getElementById("one").onclick = () => { resultStatus.textContent = openTarget() ? "Scripted open allowed" : "Scripted open blocked"; };
+    document.getElementById("two").onclick = () => { const first = openTarget(); const second = openTarget(); resultStatus.textContent = `First: ${!!first}; second: ${!!second}`; };
+  </script>
+</body>
+</html>

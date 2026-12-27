@@ -1,4 +1,9 @@
 (function() {
+  if (window.__popupBlockerActivationController) {
+    window.__popupBlockerActivationController.abort();
+    window.__popupBlockerActivationController = null;
+  }
+
   // Clear the re-application interval first so it can't re-block after we restore
   if (window.__popupBlockerIntervalId) {
     clearInterval(window.__popupBlockerIntervalId);
@@ -31,6 +36,9 @@
         try { window.showModalDialog = originals.showModalDialog; } catch (e2) { void e2; }
       }
     }
+
+    if (originals.requestSubmit) HTMLFormElement.prototype.requestSubmit = originals.requestSubmit;
+    if (originals.formSubmit) HTMLFormElement.prototype.submit = originals.formSubmit;
 
     // Restore HTMLAnchorElement.prototype.click
     if (originals.anchorClick) {
